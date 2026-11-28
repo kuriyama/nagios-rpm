@@ -6,7 +6,7 @@
 
 Name:           nagios
 Version:        4.4.14
-Release:        3%{?dist}.kuriyama50
+Release:        3%{?dist}.kuriyama51
 
 Summary: Host/service/network monitoring program
 
@@ -320,6 +320,10 @@ install -p -m 644 contrib/eventhandlers/distributed-monitoring/submit_check_resu
 install -p -m 644 contrib/eventhandlers/redundancy-scenario1/handle-master-host-event %{buildroot}%{_libdir}/nagios/plugins/eventhandlers/redundancy-scenario1/
 install -p -m 644 contrib/eventhandlers/redundancy-scenario1/handle-master-proc-event %{buildroot}%{_libdir}/nagios/plugins/eventhandlers/redundancy-scenario1/
 
+# Fork-local plugin: lifts acks whose comment carries an expired
+# "[until ...]" marker (the webui's Ack 1d/7d). Run as a service check.
+install -p -m 755 contrib/check_ack_expiry %{buildroot}%{_libdir}/nagios/plugins/check_ack_expiry
+
 %{__mv} contrib/README contrib/README.contrib
 
 %pre common
@@ -418,6 +422,7 @@ fi
 %{_sbindir}/*
 %{_bindir}/*
 %{_libdir}/%{name}/cgi-bin/*cgi
+%attr(0755,root,root) %{_libdir}/%{name}/plugins/check_ack_expiry
 %if 0%{?rhel} > 6 || 0%{?fedora} > 20
 %{_unitdir}/%{name}.service
 %{_tmpfilesdir}/%{name}.conf
@@ -466,6 +471,23 @@ fi
 %{_libdir}/%{name}/cgi/
 
 %changelog
+* Sat Nov 28 2026 Jun Kuriyama <kuriyama@s2factory.co.jp> - 4.4.14-3.amzn2023.kuriyama51
+- Custom build for internal use (nagioscore al2023-4.4.14-kuriyama51)
+- Acknowledge from the Hosts/Services lists without leaving them: click
+  rows (or move with j/k and toggle with x/Space) to select, then use the
+  bar fixed to the bottom of the window: Ack 1d (default, Enter / a),
+  Ack 7d, Ack until recovery, Re-check (r, forced check) or Ack... with
+  your own comment. Quick acks are sticky, do not notify, and use the
+  comment "ok". On the Services list the host name cell (or Shift+X)
+  selects a DOWN/UNREACHABLE host itself, or an UP host's listed
+  problem services.
+- Ack 1d/7d write "[until <time>]" into the ack comment, and the new
+  plugin check_ack_expiry (installed in the plugins directory) removes
+  acks past that time. It has to be configured as a service check
+  (every few minutes); without it the marker is just text and the ack
+  stays until recovery. DELAY_*_NOTIFICATION was not used because its
+  next notification time isn't retained, so any daemon reload undoes it.
+
 * Sat Nov 21 2026 Jun Kuriyama <kuriyama@s2factory.co.jp> - 4.4.14-3.amzn2023.kuriyama50
 - Custom build for internal use (nagioscore al2023-4.4.14-kuriyama50)
 - Stop the "Last updated" line flashing its stale / "Nagios is not
